@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - forestry-build-temp
+  pull_request:
+    branches:
+      - main
 
 permissions:
   contents: read
