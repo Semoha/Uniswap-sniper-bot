@@ -1,0 +1,68 @@
+name: Forestry Remote Build
+
+on:
+  push:
+    branches:
+      - forestry-build-temp
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout ForestryCE 1.21.1
+        uses: actions/checkout@v6
+        with:
+          repository: thedarkcolour/ForestryCE
+          ref: 1.21.1
+          path: forestry
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Compile Forestry
+        id: compile
+        continue-on-error: true
+        working-directory: forestry
+        shell: bash
+        run: |
+          chmod +x gradlew
+          set -o pipefail
+          ./gradlew compileJava --max-workers 1 --console=plain --stacktrace 2>&1 | tee ../forestry-compile.log
+
+      - name: Build Forestry
+        id: build
+        if: steps.compile.outcome == 'success'
+        continue-on-error: true
+        working-directory: forestry
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew build --max-workers 1 --console=plain --stacktrace 2>&1 | tee ../forestry-build.log
+
+      - name: Upload logs and jars
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: forestry-neoforge-1.21.1-build
+          if-no-files-found: warn
+          path: |
+            forestry-compile.log
+            forestry-build.log
+            forestry/build/libs/*.jar
+
+      - name: Mark failed compile
+        if: steps.compile.outcome == 'failure'
+        run: exit 1
+
+      - name: Mark failed build
+        if: steps.compile.outcome == 'success' && steps.build.outcome == 'failure'
+        run: exit 1
