@@ -51,6 +51,17 @@ jobs:
           set -o pipefail
           ./gradlew build --max-workers 1 --console=plain --stacktrace 2>&1 | tee ../forestry-build.log
 
+      - name: Collect built jars
+        if: steps.build.outcome == 'success'
+        shell: bash
+        run: |
+          mkdir -p forestry-jars
+          find forestry/build -type f -name '*.jar' -print | tee forestry-jar-list.txt
+          while IFS= read -r f; do
+            cp -v "$f" forestry-jars/
+          done < forestry-jar-list.txt
+          ls -lah forestry-jars
+
       - name: Upload logs and jars
         if: always()
         uses: actions/upload-artifact@v4
@@ -60,7 +71,8 @@ jobs:
           path: |
             forestry-compile.log
             forestry-build.log
-            forestry/build/libs/*.jar
+            forestry-jar-list.txt
+            forestry-jars/*.jar
 
       - name: Mark failed compile
         if: steps.compile.outcome == 'failure'
