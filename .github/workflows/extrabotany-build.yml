@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Set up Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
@@ -47,10 +47,21 @@ jobs:
           sed -i 's/import vazkii\.botania\.neoforge\.xplat\.ForgeXplatImpl;/import vazkii.botania.neoforge.xplat.NeoForgeXplatImpl;/' NeoForge/src/main/java/io/github/lounode/extrabotany/forge/xplat/ExForgeXplatImpl.java
           sed -i 's/extends ForgeXplatImpl/extends NeoForgeXplatImpl/' NeoForge/src/main/java/io/github/lounode/extrabotany/forge/xplat/ExForgeXplatImpl.java
 
+          # maven.lounode.top is currently timing out. The dependencies it was mirroring
+          # are available from the official Latvian/Architectury repositories already
+          # declared later in these build files. Replace the dead mirror so Gradle can
+          # continue resolving the same coordinates without a five-minute timeout.
+          sed -i 's#https://maven\.lounode\.top/snapshots#https://maven.latvian.dev/releases#g' Xplat/build.gradle NeoForge/build.gradle
+          sed -i 's#https://maven\.lounode\.top/releases#https://maven.architectury.dev/#g' Xplat/build.gradle NeoForge/build.gradle
+
           grep '^botania_version=' gradle.properties
           grep -R 'BotaniaNeoForgeCapabilities\|NeoForgeClientXplatImpl\|NeoForgeXplatImpl' NeoForge/src/main/java/io/github/lounode/extrabotany/forge
           if grep -R 'BotaniaForgeCapabilities\|extends ForgeClientXplatImpl\|extends ForgeXplatImpl' NeoForge/src/main/java/io/github/lounode/extrabotany/forge; then
             echo 'Old Botania 454 API references remain' >&2
+            exit 1
+          fi
+          if grep -R 'maven\.lounode\.top' Xplat/build.gradle NeoForge/build.gradle; then
+            echo 'Dead Maven mirror remains' >&2
             exit 1
           fi
 
