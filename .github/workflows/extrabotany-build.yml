@@ -1,0 +1,75 @@
+name: Temporary ExtraBotany 1.21.1 Botania 455 Build
+
+on:
+  push:
+    branches:
+      - tmp-extrabotany-build
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Clone ExtraBotany 1.21.1 port
+        run: git clone --depth 1 --branch 1.21.1 https://github.com/starmiaoa/Extrabotany.git work
+
+      - name: Patch for Botania 455
+        working-directory: work
+        shell: bash
+        run: |
+          set -euxo pipefail
+          sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+          sed -i 's/^botania_version=454-SNAPSHOT$/botania_version=455-SNAPSHOT/' gradle.properties
+          sed -i 's/^botania_version_range=\[454-SNAPSHOT,)$/botania_version_range=[455-SNAPSHOT,)/' gradle.properties
+
+          sed -i 's/import vazkii\.botania\.api\.BotaniaForgeCapabilities;/import vazkii.botania.api.neoforge.BotaniaNeoForgeCapabilities;/' NeoForge/src/main/java/io/github/lounode/extrabotany/forge/ForgeCommonInitializer.java
+          sed -i 's/BotaniaForgeCapabilities/BotaniaNeoForgeCapabilities/g' NeoForge/src/main/java/io/github/lounode/extrabotany/forge/ForgeCommonInitializer.java
+
+          sed -i 's/import vazkii\.botania\.api\.BotaniaForgeCapabilities;/import vazkii.botania.api.neoforge.BotaniaNeoForgeCapabilities;/' NeoForge/src/main/java/io/github/lounode/extrabotany/forge/client/ForgeClientInitializer.java
+          sed -i 's/BotaniaForgeCapabilities/BotaniaNeoForgeCapabilities/g' NeoForge/src/main/java/io/github/lounode/extrabotany/forge/client/ForgeClientInitializer.java
+
+          sed -i 's/import vazkii\.botania\.neoforge\.client\.ForgeClientXplatImpl;/import vazkii.botania.neoforge.client.NeoForgeClientXplatImpl;/' NeoForge/src/main/java/io/github/lounode/extrabotany/forge/xplat/ExForgeClientXplatImpl.java
+          sed -i 's/extends ForgeClientXplatImpl/extends NeoForgeClientXplatImpl/' NeoForge/src/main/java/io/github/lounode/extrabotany/forge/xplat/ExForgeClientXplatImpl.java
+
+          sed -i 's/import vazkii\.botania\.neoforge\.xplat\.ForgeXplatImpl;/import vazkii.botania.neoforge.xplat.NeoForgeXplatImpl;/' NeoForge/src/main/java/io/github/lounode/extrabotany/forge/xplat/ExForgeXplatImpl.java
+          sed -i 's/extends ForgeXplatImpl/extends NeoForgeXplatImpl/' NeoForge/src/main/java/io/github/lounode/extrabotany/forge/xplat/ExForgeXplatImpl.java
+
+          grep '^botania_version=' gradle.properties
+          grep -R 'BotaniaNeoForgeCapabilities\|NeoForgeClientXplatImpl\|NeoForgeXplatImpl' NeoForge/src/main/java/io/github/lounode/extrabotany/forge
+          if grep -R 'BotaniaForgeCapabilities\|extends ForgeClientXplatImpl\|extends ForgeXplatImpl' NeoForge/src/main/java/io/github/lounode/extrabotany/forge; then
+            echo 'Old Botania 454 API references remain' >&2
+            exit 1
+          fi
+
+      - name: Build NeoForge module
+        working-directory: work
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :NeoForge:build --stacktrace
+
+      - name: Show produced jars
+        if: always()
+        working-directory: work
+        run: find NeoForge/build/libs -maxdepth 1 -type f -printf '%f\n' 2>/dev/null || true
+
+      - name: Upload ExtraBotany jars
+        uses: actions/upload-artifact@v4
+        with:
+          name: ExtraBotany-1.21.1-Botania455
+          path: |
+            work/NeoForge/build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 1
