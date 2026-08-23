@@ -79,7 +79,8 @@ REPLACEMENTS = {
     'BotaniaItems.blackerLotus': 'BotaniaItems.BLACKER_LOTUS',
     'BotaniaItems.lexicon': 'BotaniaItems.LEXICA_BOTANIA',
     'BotaniaItems.twigWand': 'BotaniaItems.WAND_OF_THE_FOREST',
-    'BotaniaItems.enderAirBottle': 'BotaniaItems.ENDER_AIR_BOTTLE',
+    # Botania 455 replaced the old Ender Air bottle item with Ender Essence items.
+    'BotaniaItems.enderAirBottle': 'BotaniaItems.PURE_ENDER_ESSENCE',
     'BotaniaItems.brewFlask': 'BotaniaItems.BREW_FLASK',
     'BotaniaItems.flask': 'BotaniaItems.ALFGLASS_FLASK',
 
@@ -133,11 +134,15 @@ REPLACEMENTS = {
 }
 
 changed = []
+# Replace the most specific/longest identifiers first. Several old Botania names are
+# prefixes of other names (e.g. terrassteel vs terrasteelHelm), so insertion order is unsafe.
+ordered_replacements = sorted(REPLACEMENTS.items(), key=lambda pair: len(pair[0]), reverse=True)
+
 for root in ROOTS:
     for path in root.rglob('*.java'):
         old = path.read_text(encoding='utf-8')
         new = old
-        for a, b in REPLACEMENTS.items():
+        for a, b in ordered_replacements:
             new = new.replace(a, b)
 
         new = new.replace(
