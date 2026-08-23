@@ -47,8 +47,6 @@ jobs:
           sed -i 's/import vazkii\.botania\.neoforge\.xplat\.ForgeXplatImpl;/import vazkii.botania.neoforge.xplat.NeoForgeXplatImpl;/' NeoForge/src/main/java/io/github/lounode/extrabotany/forge/xplat/ExForgeXplatImpl.java
           sed -i 's/extends ForgeXplatImpl/extends NeoForgeXplatImpl/' NeoForge/src/main/java/io/github/lounode/extrabotany/forge/xplat/ExForgeXplatImpl.java
 
-          # Avoid the currently unresponsive Lounode mirror. These coordinates are
-          # also served by the official Latvian and Architectury repositories.
           sed -i 's#https://maven\.lounode\.top/snapshots#https://maven.latvian.dev/releases#g' Xplat/build.gradle NeoForge/build.gradle
           sed -i 's#https://maven\.lounode\.top/releases#https://maven.architectury.dev/#g' Xplat/build.gradle NeoForge/build.gradle
 
@@ -67,9 +65,13 @@ jobs:
         working-directory: work
         shell: bash
         run: |
-          set -o pipefail
           chmod +x gradlew
-          ./gradlew --no-daemon --console=plain :NeoForge:build --stacktrace 2>&1 | tee build.log
+          set +e
+          ./gradlew --no-daemon --console=plain :NeoForge:build --stacktrace > build.log 2>&1
+          status=$?
+          set -e
+          echo "Gradle exit code: $status"
+          exit "$status"
 
       - name: Print concise failure diagnostics
         if: failure()
@@ -77,9 +79,9 @@ jobs:
         shell: bash
         run: |
           echo '===== ERROR SUMMARY ====='
-          grep -nEi 'FAILURE:|What went wrong:|Execution failed|Could not |error:|cannot find symbol|Caused by:|BUILD FAILED' build.log | tail -200 || true
-          echo '===== LAST 300 LINES ====='
-          tail -300 build.log || true
+          grep -nEi 'FAILURE:|What went wrong:|Execution failed|Could not |error:|cannot find symbol|Caused by:|BUILD FAILED' build.log | tail -160 || true
+          echo '===== LAST 220 LINES ====='
+          tail -220 build.log || true
 
       - name: Upload build diagnostics
         if: always()
