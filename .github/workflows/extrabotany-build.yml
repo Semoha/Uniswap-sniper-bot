@@ -2,11 +2,9 @@ name: Temporary ExtraBotany 1.21.1 Botania 455 Build
 
 on:
   push:
-    branches:
-      - tmp-extrabotany-build
+    branches: [tmp-extrabotany-build]
   pull_request:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -17,6 +15,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - name: Checkout migration harness
+        uses: actions/checkout@v4
+
       - name: Set up Java 21
         uses: actions/setup-java@v5
         with:
@@ -26,7 +27,7 @@ jobs:
       - name: Clone ExtraBotany 1.21.1 port
         run: git clone --depth 1 --branch 1.21.1 https://github.com/starmiaoa/Extrabotany.git work
 
-      - name: Patch for Botania 455
+      - name: Patch build configuration
         working-directory: work
         shell: bash
         run: |
@@ -37,180 +38,19 @@ jobs:
 
           sed -i 's/import vazkii\.botania\.api\.BotaniaForgeCapabilities;/import vazkii.botania.api.neoforge.BotaniaNeoForgeCapabilities;/' NeoForge/src/main/java/io/github/lounode/extrabotany/forge/ForgeCommonInitializer.java
           sed -i 's/BotaniaForgeCapabilities/BotaniaNeoForgeCapabilities/g' NeoForge/src/main/java/io/github/lounode/extrabotany/forge/ForgeCommonInitializer.java
-
           sed -i 's/import vazkii\.botania\.api\.BotaniaForgeCapabilities;/import vazkii.botania.api.neoforge.BotaniaNeoForgeCapabilities;/' NeoForge/src/main/java/io/github/lounode/extrabotany/forge/client/ForgeClientInitializer.java
           sed -i 's/BotaniaForgeCapabilities/BotaniaNeoForgeCapabilities/g' NeoForge/src/main/java/io/github/lounode/extrabotany/forge/client/ForgeClientInitializer.java
-
           sed -i 's/import vazkii\.botania\.neoforge\.client\.ForgeClientXplatImpl;/import vazkii.botania.neoforge.client.NeoForgeClientXplatImpl;/' NeoForge/src/main/java/io/github/lounode/extrabotany/forge/xplat/ExForgeClientXplatImpl.java
           sed -i 's/extends ForgeClientXplatImpl/extends NeoForgeClientXplatImpl/' NeoForge/src/main/java/io/github/lounode/extrabotany/forge/xplat/ExForgeClientXplatImpl.java
-
           sed -i 's/import vazkii\.botania\.neoforge\.xplat\.ForgeXplatImpl;/import vazkii.botania.neoforge.xplat.NeoForgeXplatImpl;/' NeoForge/src/main/java/io/github/lounode/extrabotany/forge/xplat/ExForgeXplatImpl.java
           sed -i 's/extends ForgeXplatImpl/extends NeoForgeXplatImpl/' NeoForge/src/main/java/io/github/lounode/extrabotany/forge/xplat/ExForgeXplatImpl.java
 
           sed -i 's#https://maven\.lounode\.top/snapshots#https://maven.latvian.dev/releases#g' Xplat/build.gradle NeoForge/build.gradle
           sed -i 's#https://maven\.lounode\.top/releases#https://maven.architectury.dev/#g' Xplat/build.gradle NeoForge/build.gradle
 
-          python3 - <<'PY'
-          from pathlib import Path
-
-          replacements = {
-              # BotaniaItems materials and components
-              'BotaniaItems.manaSteel': 'BotaniaItems.MANASTEEL_INGOT',
-              'BotaniaItems.manaPearl': 'BotaniaItems.MANA_PEARL',
-              'BotaniaItems.manaDiamond': 'BotaniaItems.MANA_DIAMOND',
-              'BotaniaItems.livingwoodTwig': 'BotaniaItems.LIVINGWOOD_TWIG',
-              'BotaniaItems.terrasteel': 'BotaniaItems.TERRASTEEL_INGOT',
-              'BotaniaItems.lifeEssence': 'BotaniaItems.GAIA_SPIRIT',
-              'BotaniaItems.redstoneRoot': 'BotaniaItems.REDSTONE_ROOT',
-              'BotaniaItems.elementium': 'BotaniaItems.ELEMENTIUM_INGOT',
-              'BotaniaItems.pixieDust': 'BotaniaItems.PIXIE_DUST',
-              'BotaniaItems.dragonstone': 'BotaniaItems.DRAGONSTONE',
-              'BotaniaItems.dreamwoodTwig': 'BotaniaItems.DREAMWOOD_TWIG',
-              'BotaniaItems.gaiaIngot': 'BotaniaItems.GAIA_INGOT',
-              'BotaniaItems.manaString': 'BotaniaItems.MANA_INFUSED_STRING',
-              'BotaniaItems.terrasteelNugget': 'BotaniaItems.TERRASTEEL_NUGGET',
-              'BotaniaItems.manaweaveCloth': 'BotaniaItems.MANAWEAVE_CLOTH',
-              'BotaniaItems.manaPowder': 'BotaniaItems.MANA_POWDER',
-              'BotaniaItems.manaQuartz': 'BotaniaItems.MANA_QUARTZ',
-              'BotaniaItems.lensNormal': 'BotaniaItems.MANA_LENS',
-              'BotaniaItems.lensWarp': 'BotaniaItems.WARP_LENS',
-              # BotaniaItems runes
-              'BotaniaItems.runeWater': 'BotaniaItems.RUNE_OF_WATER',
-              'BotaniaItems.runeFire': 'BotaniaItems.RUNE_OF_FIRE',
-              'BotaniaItems.runeEarth': 'BotaniaItems.RUNE_OF_EARTH',
-              'BotaniaItems.runeAir': 'BotaniaItems.RUNE_OF_AIR',
-              'BotaniaItems.runeSpring': 'BotaniaItems.RUNE_OF_SPRING',
-              'BotaniaItems.runeSummer': 'BotaniaItems.RUNE_OF_SUMMER',
-              'BotaniaItems.runeAutumn': 'BotaniaItems.RUNE_OF_AUTUMN',
-              'BotaniaItems.runeWinter': 'BotaniaItems.RUNE_OF_WINTER',
-              'BotaniaItems.runeMana': 'BotaniaItems.RUNE_OF_MANA',
-              'BotaniaItems.runeLust': 'BotaniaItems.RUNE_OF_LUST',
-              'BotaniaItems.runeGluttony': 'BotaniaItems.RUNE_OF_GLUTTONY',
-              'BotaniaItems.runeGreed': 'BotaniaItems.RUNE_OF_GREED',
-              'BotaniaItems.runeSloth': 'BotaniaItems.RUNE_OF_SLOTH',
-              'BotaniaItems.runeWrath': 'BotaniaItems.RUNE_OF_WRATH',
-              'BotaniaItems.runeEnvy': 'BotaniaItems.RUNE_OF_ENVY',
-              'BotaniaItems.runePride': 'BotaniaItems.RUNE_OF_PRIDE',
-              # BotaniaItems petals
-              'BotaniaItems.whitePetal': 'BotaniaItems.WHITE_MYSTICAL_PETAL',
-              'BotaniaItems.orangePetal': 'BotaniaItems.ORANGE_MYSTICAL_PETAL',
-              'BotaniaItems.magentaPetal': 'BotaniaItems.MAGENTA_MYSTICAL_PETAL',
-              'BotaniaItems.lightBluePetal': 'BotaniaItems.LIGHT_BLUE_MYSTICAL_PETAL',
-              'BotaniaItems.yellowPetal': 'BotaniaItems.YELLOW_MYSTICAL_PETAL',
-              'BotaniaItems.limePetal': 'BotaniaItems.LIME_MYSTICAL_PETAL',
-              'BotaniaItems.pinkPetal': 'BotaniaItems.PINK_MYSTICAL_PETAL',
-              'BotaniaItems.grayPetal': 'BotaniaItems.GRAY_MYSTICAL_PETAL',
-              'BotaniaItems.lightGrayPetal': 'BotaniaItems.LIGHT_GRAY_MYSTICAL_PETAL',
-              'BotaniaItems.cyanPetal': 'BotaniaItems.CYAN_MYSTICAL_PETAL',
-              'BotaniaItems.purplePetal': 'BotaniaItems.PURPLE_MYSTICAL_PETAL',
-              'BotaniaItems.bluePetal': 'BotaniaItems.BLUE_MYSTICAL_PETAL',
-              'BotaniaItems.brownPetal': 'BotaniaItems.BROWN_MYSTICAL_PETAL',
-              'BotaniaItems.greenPetal': 'BotaniaItems.GREEN_MYSTICAL_PETAL',
-              'BotaniaItems.redPetal': 'BotaniaItems.RED_MYSTICAL_PETAL',
-              'BotaniaItems.blackPetal': 'BotaniaItems.BLACK_MYSTICAL_PETAL',
-              # BotaniaItems equipment / relics / brewing
-              'BotaniaItems.elementiumSword': 'BotaniaItems.ELEMENTIUM_SWORD',
-              'BotaniaItems.thunderSword': 'BotaniaItems.THUNDERCALLER',
-              'BotaniaItems.terraSword': 'BotaniaItems.TERRA_BLADE',
-              'BotaniaItems.manasteelHelm': 'BotaniaItems.MANASTEEL_HELMET',
-              'BotaniaItems.manasteelChest': 'BotaniaItems.MANASTEEL_CHESTPLATE',
-              'BotaniaItems.manasteelLegs': 'BotaniaItems.MANASTEEL_LEGGINGS',
-              'BotaniaItems.manasteelBoots': 'BotaniaItems.MANASTEEL_BOOTS',
-              'BotaniaItems.terrasteelHelm': 'BotaniaItems.TERRASTEEL_HELMET',
-              'BotaniaItems.terrasteelChest': 'BotaniaItems.TERRASTEEL_CHESTPLATE',
-              'BotaniaItems.terrasteelLegs': 'BotaniaItems.TERRASTEEL_LEGGINGS',
-              'BotaniaItems.terrasteelBoots': 'BotaniaItems.TERRASTEEL_BOOTS',
-              'BotaniaItems.manaRingGreater': 'BotaniaItems.GREATER_BAND_OF_MANA',
-              'BotaniaItems.manaRing': 'BotaniaItems.BAND_OF_MANA',
-              'BotaniaItems.dice': 'BotaniaItems.DICE_OF_FATE',
-              'BotaniaItems.infiniteFruit': 'BotaniaItems.FRUIT_OF_GRISAIA',
-              'BotaniaItems.blackerLotus': 'BotaniaItems.BLACKER_LOTUS',
-              'BotaniaItems.lexicon': 'BotaniaItems.LEXICA_BOTANIA',
-              'BotaniaItems.twigWand': 'BotaniaItems.WAND_OF_THE_FOREST',
-              'BotaniaItems.enderAirBottle': 'BotaniaItems.ENDER_AIR_BOTTLE',
-              'BotaniaItems.brewFlask': 'BotaniaItems.BREW_FLASK',
-              'BotaniaItems.flask': 'BotaniaItems.ALFGLASS_FLASK',
-              # BotaniaBlocks
-              'BotaniaBlocks.livingrockSlab': 'BotaniaBlocks.LIVINGROCK_SLAB',
-              'BotaniaBlocks.livingrock': 'BotaniaBlocks.LIVINGROCK',
-              'BotaniaBlocks.livingwood': 'BotaniaBlocks.LIVINGWOOD',
-              'BotaniaBlocks.naturaPylon': 'BotaniaBlocks.NATURA_PYLON',
-              'BotaniaBlocks.gaiaPylon': 'BotaniaBlocks.GAIA_PYLON',
-              'BotaniaBlocks.shimmerrock': 'BotaniaBlocks.SHIMMERROCK',
-              'BotaniaBlocks.alchemyCatalyst': 'BotaniaBlocks.ALCHEMY_CATALYST',
-              'BotaniaBlocks.conjurationCatalyst': 'BotaniaBlocks.CONJURATION_CATALYST',
-              'BotaniaBlocks.daffomillFloating': 'BotaniaBlocks.FLOATING_DAFFOMILL',
-              'BotaniaBlocks.daffomill': 'BotaniaBlocks.DAFFOMILL',
-              'BotaniaBlocks.infusedGrass': 'BotaniaBlocks.INFUSED_GRASS_BLOCK',
-              'BotaniaBlocks.manaPool': 'BotaniaBlocks.MANA_POOL',
-              'BotaniaBlocks.manaGlass': 'BotaniaBlocks.MANAGLASS',
-              'BotaniaBlocks.creativePool': 'BotaniaBlocks.CREATIVE_MANA_POOL',
-              'BotaniaBlocks.dilutedPool': 'BotaniaBlocks.DILUTED_MANA_POOL',
-              'BotaniaBlocks.fabulousPool': 'BotaniaBlocks.FABULOUS_MANA_POOL',
-              'BotaniaBlocks.manaSpreader': 'BotaniaBlocks.MANA_SPREADER',
-              'BotaniaBlocks.redstoneSpreader': 'BotaniaBlocks.PULSE_MANA_SPREADER',
-              'BotaniaBlocks.elvenSpreader': 'BotaniaBlocks.ELVEN_MANA_SPREADER',
-              'BotaniaBlocks.gaiaSpreader': 'BotaniaBlocks.GAIA_MANA_SPREADER',
-              'BotaniaBlocks.pistonRelay': 'BotaniaBlocks.FORCE_RELAY',
-              'BotaniaBlocks.pureDaisy': 'BotaniaBlocks.PURE_DAISY',
-              # BotaniaBrews
-              'BotaniaBrews.fallbackBrew': 'BotaniaBrews.FALLBACK',
-              # BotaniaSounds
-              'BotaniaSounds.ding': 'BotaniaSounds.DING',
-              'BotaniaSounds.gaiaSummon': 'BotaniaSounds.GAIA_SUMMON',
-              'BotaniaSounds.gaiaTeleport': 'BotaniaSounds.GAIA_TELEPORT',
-              'BotaniaSounds.missile': 'BotaniaSounds.MISSILE',
-              'BotaniaSounds.terraBlade': 'BotaniaSounds.TERRABLADE',
-              'BotaniaSounds.equipManaweave': 'BotaniaSounds.EQUIP_MANAWEAVE',
-              'BotaniaSounds.gaiaDeath': 'BotaniaSounds.GAIA_DEATH',
-              'BotaniaSounds.musicGaiaBoss2': 'BotaniaSounds.MUSIC_GAIA_BOSS_2',
-              'BotaniaSounds.gaiaTrap': 'BotaniaSounds.GAIA_TRAP',
-              'BotaniaSounds.terraPickMode': 'BotaniaSounds.TERRA_SHATTERER_MODE',
-              # Botania tags renamed by semantic type
-              'BotaniaTags.Blocks.DOUBLE_MYSTICAL_FLOWERS': 'BotaniaTags.Blocks.TALL_MYSTICAL_FLOWERS',
-              'BotaniaTags.Blocks.MYSTICAL_FLOWERS': 'BotaniaTags.Blocks.SMALL_MYSTICAL_FLOWERS',
-              'BotaniaTags.Blocks.SHINY_FLOWERS': 'BotaniaTags.Blocks.GLIMMERING_FLOWERS',
-              'BotaniaTags.Items.DOUBLE_MYSTICAL_FLOWERS': 'BotaniaTags.Items.TALL_MYSTICAL_FLOWERS',
-              'BotaniaTags.Items.MYSTICAL_FLOWERS': 'BotaniaTags.Items.SMALL_MYSTICAL_FLOWERS',
-              # Other Botania 455 source renames
-              'BotaniaMushroomBlock': 'ShimmeringMushroomBlock',
-              'LibBlockNames.STAIR_SUFFIX': 'LibBlockNames.STAIRS_SUFFIX',
-              'this.blockstates.add(': 'this.blockStateGenerators.add(',
-              'BotaniaBlocks.FLOATING_PROPS': 'BlockBehaviour.Properties.ofFullCopy(BotaniaBlocks.WHITE_FLOATING_FLOWER)',
-          }
-
-          roots = [Path('Xplat/src/main/java'), Path('NeoForge/src/main/java')]
-          changed = []
-          for root in roots:
-              for path in root.rglob('*.java'):
-                  old = path.read_text(encoding='utf-8')
-                  new = old
-                  for a, b in replacements.items():
-                      new = new.replace(a, b)
-                  # Old static import used unqualified in ExtraBotanyBlocks
-                  new = new.replace('import static vazkii.botania.common.lib.LibBlockNames.STAIR_SUFFIX;',
-                                    'import static vazkii.botania.common.lib.LibBlockNames.STAIRS_SUFFIX;')
-                  new = new.replace(' + STAIR_SUFFIX', ' + STAIRS_SUFFIX')
-                  # Botania 455 removed isForge(); this project already exposes loader type.
-                  new = new.replace('EXplatAbstractions.INSTANCE.isForge() ? "forge" : "fabric"',
-                                    'EXplatAbstractions.INSTANCE.getModLoader().getSerializedName()')
-                  if new != old:
-                      path.write_text(new, encoding='utf-8')
-                      changed.append(str(path))
-          print(f'Botania 455 source migration changed {len(changed)} Java files')
-          for p in changed:
-              print(p)
-          PY
-
+          python3 ../ci/extrabotany_botania455_migrate.py
           grep '^botania_version=' gradle.properties
-          if grep -R 'BotaniaForgeCapabilities\|extends ForgeClientXplatImpl\|extends ForgeXplatImpl' NeoForge/src/main/java/io/github/lounode/extrabotany/forge; then
-            echo 'Old Botania API bridge references remain' >&2
-            exit 1
-          fi
-          if grep -R 'maven\.lounode\.top' Xplat/build.gradle NeoForge/build.gradle; then
-            echo 'Dead Maven mirror remains' >&2
-            exit 1
-          fi
+          ! grep -R 'maven\.lounode\.top' Xplat/build.gradle NeoForge/build.gradle
 
       - name: Build NeoForge module
         working-directory: work
@@ -230,9 +70,9 @@ jobs:
         shell: bash
         run: |
           echo '===== ERROR SUMMARY ====='
-          grep -nEi 'FAILURE:|What went wrong:|Execution failed|Could not |error:|cannot find symbol|incompatible types|required:|found:|Caused by:|BUILD FAILED' build.log | tail -220 || true
-          echo '===== LAST 280 LINES ====='
-          tail -280 build.log || true
+          grep -nEi 'FAILURE:|What went wrong:|Execution failed|Could not |error:|cannot find symbol|incompatible types|required:|found:|Caused by:|BUILD FAILED' build.log | tail -260 || true
+          echo '===== LAST 320 LINES ====='
+          tail -320 build.log || true
 
       - name: Upload build diagnostics
         if: always()
@@ -253,7 +93,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ExtraBotany-1.21.1-Botania455
-          path: |
-            work/NeoForge/build/libs/*.jar
+          path: work/NeoForge/build/libs/*.jar
           if-no-files-found: error
           retention-days: 1
