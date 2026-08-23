@@ -47,10 +47,8 @@ jobs:
           sed -i 's/import vazkii\.botania\.neoforge\.xplat\.ForgeXplatImpl;/import vazkii.botania.neoforge.xplat.NeoForgeXplatImpl;/' NeoForge/src/main/java/io/github/lounode/extrabotany/forge/xplat/ExForgeXplatImpl.java
           sed -i 's/extends ForgeXplatImpl/extends NeoForgeXplatImpl/' NeoForge/src/main/java/io/github/lounode/extrabotany/forge/xplat/ExForgeXplatImpl.java
 
-          # maven.lounode.top is currently timing out. The dependencies it was mirroring
-          # are available from the official Latvian/Architectury repositories already
-          # declared later in these build files. Replace the dead mirror so Gradle can
-          # continue resolving the same coordinates without a five-minute timeout.
+          # Avoid the currently unresponsive Lounode mirror. These coordinates are
+          # also served by the official Latvian and Architectury repositories.
           sed -i 's#https://maven\.lounode\.top/snapshots#https://maven.latvian.dev/releases#g' Xplat/build.gradle NeoForge/build.gradle
           sed -i 's#https://maven\.lounode\.top/releases#https://maven.architectury.dev/#g' Xplat/build.gradle NeoForge/build.gradle
 
@@ -67,16 +65,38 @@ jobs:
 
       - name: Build NeoForge module
         working-directory: work
+        shell: bash
         run: |
+          set -o pipefail
           chmod +x gradlew
-          ./gradlew --no-daemon :NeoForge:build --stacktrace
+          ./gradlew --no-daemon --console=plain :NeoForge:build --stacktrace 2>&1 | tee build.log
+
+      - name: Print concise failure diagnostics
+        if: failure()
+        working-directory: work
+        shell: bash
+        run: |
+          echo '===== ERROR SUMMARY ====='
+          grep -nEi 'FAILURE:|What went wrong:|Execution failed|Could not |error:|cannot find symbol|Caused by:|BUILD FAILED' build.log | tail -200 || true
+          echo '===== LAST 300 LINES ====='
+          tail -300 build.log || true
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ExtraBotany-build-diagnostics
+          path: work/build.log
+          if-no-files-found: warn
+          retention-days: 1
 
       - name: Show produced jars
-        if: always()
+        if: success()
         working-directory: work
         run: find NeoForge/build/libs -maxdepth 1 -type f -printf '%f\n' 2>/dev/null || true
 
       - name: Upload ExtraBotany jars
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: ExtraBotany-1.21.1-Botania455
