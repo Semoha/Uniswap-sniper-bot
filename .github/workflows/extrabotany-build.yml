@@ -52,11 +52,31 @@ jobs:
           grep '^botania_version=' gradle.properties
           ! grep -R 'maven\.lounode\.top' Xplat/build.gradle NeoForge/build.gradle
 
-      - name: Build NeoForge module
+      - name: Regenerate data for Botania 455
         working-directory: work
         shell: bash
         run: |
           chmod +x gradlew
+          rm -rf Xplat/src/generated/resources
+          mkdir -p Xplat/src/generated/resources
+          set +e
+          ./gradlew --no-daemon --console=plain :NeoForge:runData --stacktrace > datagen.log 2>&1
+          status=$?
+          set -e
+          echo "Datagen exit code: $status"
+          if [ "$status" -ne 0 ]; then
+            exit "$status"
+          fi
+          echo '===== DATAGEN SANITY ====='
+          find Xplat/src/generated/resources/data/extrabotany/recipe -type f | wc -l
+          find Xplat/src/generated/resources/data/extrabotany/loot_table/reward_bags -type f -maxdepth 1 -print
+          find Xplat/src/generated/resources/assets/botania/patchouli_books/lexicon/en_us/entries -type f | wc -l
+          ! grep -R -E 'botania:(white_petal|orange_petal|magenta_petal|light_blue_petal|yellow_petal|lime_petal|pink_petal|gray_petal|light_gray_petal|cyan_petal|purple_petal|blue_petal|brown_petal|green_petal|red_petal|black_petal|rune_water|rune_fire|rune_earth|rune_air|rune_spring|rune_summer|rune_autumn|rune_winter|rune_mana|rune_lust|rune_gluttony|rune_greed|rune_sloth|rune_wrath|rune_envy|rune_pride|life_essence)' Xplat/src/generated/resources || true
+
+      - name: Build NeoForge module
+        working-directory: work
+        shell: bash
+        run: |
           set +e
           ./gradlew --no-daemon --console=plain :NeoForge:build --stacktrace > build.log 2>&1
           status=$?
@@ -69,17 +89,21 @@ jobs:
         working-directory: work
         shell: bash
         run: |
-          echo '===== ERROR SUMMARY ====='
+          echo '===== DATAGEN ERROR SUMMARY ====='
+          grep -nEi 'FAILURE:|What went wrong:|Execution failed|Could not |error:|cannot find symbol|incompatible types|required:|found:|Caused by:|BUILD FAILED|Exception' datagen.log | tail -260 || true
+          tail -220 datagen.log || true
+          echo '===== BUILD ERROR SUMMARY ====='
           grep -nEi 'FAILURE:|What went wrong:|Execution failed|Could not |error:|cannot find symbol|incompatible types|required:|found:|Caused by:|BUILD FAILED' build.log | tail -260 || true
-          echo '===== LAST 320 LINES ====='
-          tail -320 build.log || true
+          tail -220 build.log || true
 
       - name: Upload build diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ExtraBotany-build-diagnostics
-          path: work/build.log
+          path: |
+            work/datagen.log
+            work/build.log
           if-no-files-found: warn
           retention-days: 1
 
@@ -92,7 +116,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: ExtraBotany-1.21.1-Botania455
+          name: ExtraBotany-1.21.1-Botania455-fixed-data
           path: work/NeoForge/build/libs/*.jar
           if-no-files-found: error
           retention-days: 1
