@@ -49,8 +49,16 @@ jobs:
           sed -i 's#https://maven\.lounode\.top/releases#https://maven.architectury.dev/#g' Xplat/build.gradle NeoForge/build.gradle
 
           python3 ../ci/extrabotany_botania455_migrate.py
+
+          # Botania 455 renamed the Patchouli book directory from lexicon to lexica_botania.
+          sed -i 's#patchouli_books/lexicon#patchouli_books/lexica_botania#g' Xplat/src/main/java/io/github/lounode/extrabotany/data/PatchouliBookProvider.java
+          if [ -d Xplat/src/main/resources/assets/botania/patchouli_books/lexicon ]; then
+            mv Xplat/src/main/resources/assets/botania/patchouli_books/lexicon Xplat/src/main/resources/assets/botania/patchouli_books/lexica_botania
+          fi
+
           grep '^botania_version=' gradle.properties
           ! grep -R 'maven\.lounode\.top' Xplat/build.gradle NeoForge/build.gradle
+          ! grep -R 'patchouli_books/lexicon' Xplat/src/main/java Xplat/src/main/resources || true
 
       - name: Regenerate data for Botania 455
         working-directory: work
@@ -68,10 +76,13 @@ jobs:
             exit "$status"
           fi
           echo '===== DATAGEN SANITY ====='
-          find Xplat/src/generated/resources/data/extrabotany/recipe -type f | wc -l
-          find Xplat/src/generated/resources/data/extrabotany/loot_table/reward_bags -type f -maxdepth 1 -print
-          find Xplat/src/generated/resources/assets/botania/patchouli_books/lexicon/en_us/entries -type f | wc -l
-          ! grep -R -E 'botania:(white_petal|orange_petal|magenta_petal|light_blue_petal|yellow_petal|lime_petal|pink_petal|gray_petal|light_gray_petal|cyan_petal|purple_petal|blue_petal|brown_petal|green_petal|red_petal|black_petal|rune_water|rune_fire|rune_earth|rune_air|rune_spring|rune_summer|rune_autumn|rune_winter|rune_mana|rune_lust|rune_gluttony|rune_greed|rune_sloth|rune_wrath|rune_envy|rune_pride|life_essence)' Xplat/src/generated/resources || true
+          test -d Xplat/src/generated/resources/data/extrabotany/recipe
+          test -d Xplat/src/generated/resources/data/extrabotany/loot_table/reward_bags
+          test -d Xplat/src/generated/resources/assets/botania/patchouli_books/lexica_botania/en_us/entries
+          echo "Recipes: $(find Xplat/src/generated/resources/data/extrabotany/recipe -type f | wc -l)"
+          echo "Reward bags: $(find Xplat/src/generated/resources/data/extrabotany/loot_table/reward_bags -maxdepth 1 -type f | wc -l)"
+          echo "Lexica entries: $(find Xplat/src/generated/resources/assets/botania/patchouli_books/lexica_botania/en_us/entries -type f | wc -l)"
+          ! grep -R -E 'botania:(white_petal|orange_petal|magenta_petal|light_blue_petal|yellow_petal|lime_petal|pink_petal|gray_petal|light_gray_petal|cyan_petal|purple_petal|blue_petal|brown_petal|green_petal|red_petal|black_petal|rune_water|rune_fire|rune_earth|rune_air|rune_spring|rune_summer|rune_autumn|rune_winter|rune_mana|rune_lust|rune_gluttony|rune_greed|rune_sloth|rune_wrath|rune_envy|rune_pride|life_essence)' Xplat/src/generated/resources
 
       - name: Build NeoForge module
         working-directory: work
@@ -116,7 +127,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: ExtraBotany-1.21.1-Botania455-fixed-data
+          name: ExtraBotany-1.21.1-Botania455-content-fix
           path: work/NeoForge/build/libs/*.jar
           if-no-files-found: error
           retention-days: 1
